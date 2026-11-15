@@ -3,6 +3,7 @@
 import { useRouter, useSearchParams } from 'next/navigation'
 import { useState } from 'react'
 import { useLang } from '@/i18n/LanguageProvider'
+import { COUNTRIES, cityNames, hasCityList } from '@/lib/locations'
 
 const MEDIUM_GROUPS: { type: string; mediums: string[] }[] = [
   { type: 'Painting', mediums: ['Oil', 'Acrylic', 'Watercolour', 'Gouache', 'Tempera', 'Fresco', 'Encaustic', 'Pastel', 'Enamel'] },
@@ -21,11 +22,6 @@ const SIZES = ['Small', 'Medium', 'Large', 'Extra Large']
 const STYLES = ['Abstract', 'Figurative', 'Landscape', 'Portrait', 'Still Life', 'Minimalist', 'Expressionist', 'Geometric', 'Surrealist', 'Street Art']
 const BADGE_VALUES = ['verified_artist', 'established_artist', 'curator_approved']
 
-const COUNTRIES = ['Hungary', 'Romania']
-const CITIES: Record<string, string[]> = {
-  Hungary: ['Budapest', 'Debrecen', 'Szeged', 'Miskolc', 'Pécs', 'Győr', 'Nyíregyháza', 'Kecskemét', 'Székesfehérvár', 'Szombathely', 'Other'],
-  Romania: ['Bucharest (București)', 'Cluj-Napoca', 'Timișoara', 'Iași', 'Constanța', 'Craiova', 'Brașov', 'Galați', 'Oradea', 'Sibiu', 'Târgu Mureș', 'Other'],
-}
 
 function parseList(v: string | null): string[] {
   if (!v) return []
@@ -233,10 +229,10 @@ export default function FilterPanel() {
               <option value="">{f('anyCountry')}</option>
               {COUNTRIES.map(x => <option key={x} value={x}>{x}</option>)}
             </select>
-            {country && (
+            {country && hasCityList(country) && (
               <select value={city} onChange={e => setCity(e.target.value)} style={input}>
                 <option value="">{f('anyCity')}</option>
-                {CITIES[country]?.map(x => <option key={x} value={x}>{x}</option>)}
+                {cityNames(country).map(x => <option key={x} value={x}>{x}</option>)}
               </select>
             )}
 

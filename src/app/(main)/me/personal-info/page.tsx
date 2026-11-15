@@ -5,12 +5,8 @@ import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { useLang } from '@/i18n/LanguageProvider'
 import { resizeImage } from '@/lib/resizeImage'
+import { COUNTRIES, cityNames, hasCityList, OTHER_CITY } from '@/lib/locations'
 
-const COUNTRIES = ['Hungary', 'Romania']
-const CITIES: Record<string, string[]> = {
-  Hungary: ['Budapest', 'Debrecen', 'Szeged', 'Miskolc', 'Pécs', 'Győr', 'Nyíregyháza', 'Kecskemét', 'Székesfehérvár', 'Szombathely', 'Other'],
-  Romania: ['Bucharest (București)', 'Cluj-Napoca', 'Timișoara', 'Iași', 'Constanța', 'Craiova', 'Brașov', 'Galați', 'Oradea', 'Sibiu', 'Târgu Mureș', 'Other'],
-}
 
 export default function PersonalInfoPage() {
   const router = useRouter()
@@ -24,6 +20,9 @@ export default function PersonalInfoPage() {
   const [fullName, setFullName] = useState('')
   const [country, setCountry] = useState('')
   const [city, setCity] = useState('')
+  // True when the stored city is not one of the listed ones — either the
+  // artist picked Other, or the country has no list at all.
+  const [cityOther, setCityOther] = useState(false)
   const [email, setEmail] = useState('')
   const [avatarUrl, setAvatarUrl] = useState('')
   const [uploadingAvatar, setUploadingAvatar] = useState(false)
@@ -43,6 +42,7 @@ export default function PersonalInfoPage() {
         setFullName(data.full_name || '')
         setCountry(data.country || '')
         setCity(data.city || '')
+        if (data.city && !cityNames(data.country || '').includes(data.city)) setCityOther(true)
         setAvatarUrl(data.avatar_url || '')
       }
       setLoading(false)
@@ -128,7 +128,7 @@ export default function PersonalInfoPage() {
 
         <div>
           <label style={{ fontSize: '13px', color: '#666', display: 'block', marginBottom: '6px' }}>{c('country')}</label>
-          <select value={country} onChange={e => { setCountry(e.target.value); setCity('') }} style={inputStyle}>
+          <select value={country} onChange={e => { setCountry(e.target.value); setCity(''); setCityOther(false) }} style={inputStyle}>
             <option value="">{c('selectCountry')}</option>
             {COUNTRIES.map(x => <option key={x} value={x}>{x}</option>)}
           </select>
@@ -137,10 +137,28 @@ export default function PersonalInfoPage() {
         {country && (
           <div>
             <label style={{ fontSize: '13px', color: '#666', display: 'block', marginBottom: '6px' }}>{c('city')}</label>
-            <select value={city} onChange={e => setCity(e.target.value)} style={inputStyle}>
-              <option value="">{c('selectCity')}</option>
-              {CITIES[country]?.map(x => <option key={x} value={x}>{x}</option>)}
-            </select>
+            {hasCityList(country) && (
+              <select
+                value={cityOther ? OTHER_CITY : city}
+                onChange={e => {
+                  const v = e.target.value
+                  if (v === OTHER_CITY) { setCityOther(true); setCity('') }
+                  else { setCityOther(false); setCity(v) }
+                }}
+                style={inputStyle}
+              >
+                <option value="">{c('selectCity')}</option>
+                {cityNames(country).map(x => <option key={x} value={x}>{x}</option>)}
+              </select>
+            )}
+            {(cityOther || !hasCityList(country)) && (
+              <input
+                value={city}
+                onChange={e => setCity(e.target.value)}
+                style={{ ...inputStyle, marginTop: hasCityList(country) ? '8px' : 0 }}
+                placeholder={c('city')}
+              />
+            )}
             <p style={{ fontSize: '12px', color: '#999', marginTop: '4px' }}>{p('cityHelp')}</p>
           </div>
         )}

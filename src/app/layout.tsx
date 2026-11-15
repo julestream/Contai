@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import { Fraunces, Instrument_Sans } from "next/font/google";
 import { cookies } from "next/headers";
+import { Analytics } from "@vercel/analytics/react";
+import { SpeedInsights } from "@vercel/speed-insights/next";
 import "./globals.css";
 import { LanguageProvider } from "@/i18n/LanguageProvider";
 import { CurrencyProvider } from "@/currency/CurrencyProvider";
@@ -63,6 +65,12 @@ export default function RootLayout({
         <LanguageProvider initialLang={lang}>
           <CurrencyProvider initialCurrency={currency}>{children}</CurrencyProvider>
         </LanguageProvider>
+        {/* Page views and visitor counts. Until this exists there is no way
+            to tell "nobody came" from "people came and left". */}
+        <Analytics />
+        {/* Real load times from real phones — this is what will show whether
+            the slow offer and message buttons are as bad as they feel. */}
+        <SpeedInsights />
       </body>
     </html>
   );

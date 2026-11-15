@@ -7,6 +7,7 @@ import { useRouter } from 'next/navigation'
 import { useLang } from '@/i18n/LanguageProvider'
 import { useCurrency, Currency } from '@/currency/CurrencyProvider'
 import { resizeImage } from '@/lib/resizeImage'
+import { COUNTRIES, cityNames, hasCityList, OTHER_CITY } from '@/lib/locations'
 
 const MEDIUMS = ['Oil', 'Acrylic', 'Watercolour', 'Drawing', 'Print', 'Linocut', 'Mixed Media', 'Sculpture', 'Photography', 'Other']
 const TYPES = ['Painting', 'Sculpture', 'Print', 'Photography', 'Decorative Arts']
@@ -15,11 +16,6 @@ const STYLES = ['Abstract', 'Figurative', 'Landscape', 'Portrait', 'Still Life',
 // Must stay in step with the list in FilterPanel, or a buyer's filter will
 // silently miss work tagged with something the panel does not offer.
 const MATERIALS = ['Canvas', 'Paper', 'Cardboard', 'Wood', 'Panel', 'Metal', 'Glass', 'Ceramic', 'Fabric', 'Stone']
-const COUNTRIES = ['Hungary', 'Romania']
-const CITIES: Record<string, string[]> = {
-  Hungary: ['Budapest', 'Debrecen', 'Szeged', 'Miskolc', 'Pécs', 'Győr', 'Nyíregyháza', 'Kecskemét', 'Székesfehérvár', 'Szombathely', 'Other'],
-  Romania: ['Bucharest (București)', 'Cluj-Napoca', 'Timișoara', 'Iași', 'Constanța', 'Craiova', 'Brașov', 'Galați', 'Oradea', 'Sibiu', 'Târgu Mureș', 'Other'],
-}
 const COLOURS = [
   { name: 'Black', hex: '#0a0a0a' },
   { name: 'White', hex: '#ffffff' },
@@ -95,6 +91,8 @@ export default function UploadPage() {
   const [priceCurrency, setPriceCurrency] = useState<Currency>('HUF')
   const [country, setCountry] = useState('')
   const [city, setCity] = useState('')
+  // True when the city is not one of the listed ones for this country.
+  const [cityOther, setCityOther] = useState(false)
   const [pickupArea, setPickupArea] = useState('')
   const [pickupAddress, setPickupAddress] = useState('')
   const [pickupMethod, setPickupMethod] = useState<'in_person' | 'local_delivery'>('in_person')
@@ -166,6 +164,7 @@ export default function UploadPage() {
   function applyLocation(loc: PickupLocation) {
     setCountry(loc.country || '')
     setCity(loc.city || '')
+    setCityOther(!!loc.city && !cityNames(loc.country || '').includes(loc.city))
     setPickupArea(loc.pickup_area || '')
     setPickupAddress(loc.pickup_address || '')
     setPickupMethod(loc.pickup_method === 'local_delivery' ? 'local_delivery' : 'in_person')
@@ -536,7 +535,7 @@ export default function UploadPage() {
           )}
           <div>
             <label style={{ fontSize: '13px', color: '#666', display: 'block', marginBottom: '6px' }}>{u('country')}</label>
-            <select value={country} onChange={e => { setCountry(e.target.value); setCity(''); setSelectedLocationId(null) }} style={{ ...inputStyle, width: '100%' }}>
+            <select value={country} onChange={e => { setCountry(e.target.value); setCity(''); setCityOther(false); setSelectedLocationId(null) }} style={{ ...inputStyle, width: '100%' }}>
               <option value="">{u('selectCountry')}</option>
               {COUNTRIES.map(x => <option key={x} value={x}>{x}</option>)}
             </select>
@@ -544,10 +543,29 @@ export default function UploadPage() {
           {country && (
             <div>
               <label style={{ fontSize: '13px', color: '#666', display: 'block', marginBottom: '6px' }}>{u('city')}</label>
-              <select value={city} onChange={e => { setCity(e.target.value); setSelectedLocationId(null) }} style={{ ...inputStyle, width: '100%' }}>
-                <option value="">{u('selectCity')}</option>
-                {CITIES[country]?.map(x => <option key={x} value={x}>{x}</option>)}
-              </select>
+              {hasCityList(country) && (
+                <select
+                  value={cityOther ? OTHER_CITY : city}
+                  onChange={e => {
+                    const v = e.target.value
+                    if (v === OTHER_CITY) { setCityOther(true); setCity('') }
+                    else { setCityOther(false); setCity(v) }
+                    setSelectedLocationId(null)
+                  }}
+                  style={{ ...inputStyle, width: '100%' }}
+                >
+                  <option value="">{u('selectCity')}</option>
+                  {cityNames(country).map(x => <option key={x} value={x}>{x}</option>)}
+                </select>
+              )}
+              {(cityOther || !hasCityList(country)) && (
+                <input
+                  value={city}
+                  onChange={e => { setCity(e.target.value); setSelectedLocationId(null) }}
+                  style={{ ...inputStyle, width: '100%', marginTop: hasCityList(country) ? '8px' : 0 }}
+                  placeholder={u('city')}
+                />
+              )}
             </div>
           )}
           <div>

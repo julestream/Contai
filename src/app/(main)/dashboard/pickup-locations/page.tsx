@@ -4,15 +4,8 @@ import { createClient } from '@/lib/supabase/client'
 import { useRouter } from 'next/navigation'
 import { useLang } from '@/i18n/LanguageProvider'
 import BackLink from '@/components/ui/BackLink'
+import { COUNTRIES, cityNames, hasCityList, OTHER_CITY } from '@/lib/locations'
 
-// Kept in step with the upload form. A saved location that offers a city
-// the upload form does not know would prefill a value the artist cannot
-// re-select after editing.
-const COUNTRIES = ['Hungary', 'Romania']
-const CITIES: Record<string, string[]> = {
-  Hungary: ['Budapest', 'Debrecen', 'Szeged', 'Miskolc', 'Pécs', 'Győr', 'Nyíregyháza', 'Kecskemét', 'Székesfehérvár', 'Szombathely', 'Other'],
-  Romania: ['Bucharest (București)', 'Cluj-Napoca', 'Timișoara', 'Iași', 'Constanța', 'Craiova', 'Brașov', 'Galați', 'Oradea', 'Sibiu', 'Târgu Mureș', 'Other'],
-}
 
 type PickupLocation = {
   id: string
@@ -51,6 +44,8 @@ export default function PickupLocationsPage() {
   const [form, setForm] = useState({ ...BLANK })
   const [editingId, setEditingId] = useState<string | null>(null)
   const [showForm, setShowForm] = useState(false)
+  // True when this location's city is not one of the listed ones.
+  const [cityOther, setCityOther] = useState(false)
 
   useEffect(() => {
     async function load() {
@@ -71,6 +66,7 @@ export default function PickupLocationsPage() {
 
   function startNew() {
     setForm({ ...BLANK, is_default: locations.length === 0 })
+    setCityOther(false)
     setEditingId(null)
     setShowForm(true)
     setError('')
@@ -87,6 +83,7 @@ export default function PickupLocationsPage() {
       travels_for_handoff: loc.travels_for_handoff,
       is_default: loc.is_default,
     })
+    setCityOther(!!loc.city && !cityNames(loc.country || '').includes(loc.city))
     setEditingId(loc.id)
     setShowForm(true)
     setError('')
@@ -222,7 +219,7 @@ export default function PickupLocationsPage() {
 
           <div>
             <label style={{ fontSize: '13px', color: '#666', display: 'block', marginBottom: '6px' }}>{u('country')}</label>
-            <select value={form.country} onChange={e => setForm(f => ({ ...f, country: e.target.value, city: '' }))} style={inputStyle}>
+            <select value={form.country} onChange={e => { setCityOther(false); setForm(f => ({ ...f, country: e.target.value, city: '' })) }} style={inputStyle}>
               <option value="">{u('selectCountry')}</option>
               {COUNTRIES.map(x => <option key={x} value={x}>{x}</option>)}
             </select>
@@ -231,10 +228,28 @@ export default function PickupLocationsPage() {
           {form.country && (
             <div>
               <label style={{ fontSize: '13px', color: '#666', display: 'block', marginBottom: '6px' }}>{u('city')}</label>
-              <select value={form.city} onChange={e => setForm(f => ({ ...f, city: e.target.value }))} style={inputStyle}>
-                <option value="">{u('selectCity')}</option>
-                {CITIES[form.country]?.map(x => <option key={x} value={x}>{x}</option>)}
-              </select>
+              {hasCityList(form.country) && (
+                <select
+                  value={cityOther ? OTHER_CITY : form.city}
+                  onChange={e => {
+                    const v = e.target.value
+                    if (v === OTHER_CITY) { setCityOther(true); setForm(f => ({ ...f, city: '' })) }
+                    else { setCityOther(false); setForm(f => ({ ...f, city: v })) }
+                  }}
+                  style={inputStyle}
+                >
+                  <option value="">{u('selectCity')}</option>
+                  {cityNames(form.country).map(x => <option key={x} value={x}>{x}</option>)}
+                </select>
+              )}
+              {(cityOther || !hasCityList(form.country)) && (
+                <input
+                  value={form.city}
+                  onChange={e => setForm(f => ({ ...f, city: e.target.value }))}
+                  style={{ ...inputStyle, marginTop: hasCityList(form.country) ? '8px' : 0 }}
+                  placeholder={u('city')}
+                />
+              )}
             </div>
           )}
 

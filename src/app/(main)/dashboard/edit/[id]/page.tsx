@@ -6,6 +6,7 @@ import Link from 'next/link'
 import { deleteArtwork } from './deleteArtwork'
 import { useLang } from '@/i18n/LanguageProvider'
 import { useCurrency, Currency } from '@/currency/CurrencyProvider'
+import { COUNTRIES, cityNames, hasCityList, OTHER_CITY } from '@/lib/locations'
 
 // These lists must match the upload page exactly. They did not, and an
 // artist who listed a linocut found the medium missing from this dropdown —
@@ -34,11 +35,6 @@ const COLOURS = [
   { name: 'Silver', hex: '#c0c5cc' },
 ]
 
-const COUNTRIES = ['Hungary', 'Romania']
-const CITIES: Record<string, string[]> = {
-  Hungary: ['Budapest', 'Debrecen', 'Szeged', 'Miskolc', 'Pécs', 'Győr', 'Nyíregyháza', 'Kecskemét', 'Székesfehérvár', 'Szombathely', 'Other'],
-  Romania: ['Bucharest (București)', 'Cluj-Napoca', 'Timișoara', 'Iași', 'Constanța', 'Craiova', 'Brașov', 'Galați', 'Oradea', 'Sibiu', 'Târgu Mureș', 'Other'],
-}
 
 // Minimum reservation fee, per currency. Keep in sync with the upload form.
 const MIN_FEE: Record<Currency, number> = { HUF: 500, EUR: 2, RON: 10 }
@@ -77,6 +73,9 @@ export default function EditArtworkPage({ params }: { params: { id: string } }) 
   const [priceCurrency, setPriceCurrency] = useState<Currency>('HUF')
   const [country, setCountry] = useState('')
   const [city, setCity] = useState('')
+  // True when the saved city is not one of the listed ones — either Other was
+  // picked, or the country has no curated list.
+  const [cityOther, setCityOther] = useState(false)
   const [pickupArea, setPickupArea] = useState('')
   const [pickupAddress, setPickupAddress] = useState('')
   const [pickupMethod, setPickupMethod] = useState<'in_person' | 'local_delivery'>('in_person')
@@ -133,6 +132,7 @@ export default function EditArtworkPage({ params }: { params: { id: string } }) 
       setPriceCurrency((art.price_currency as Currency) || 'HUF')
       setCountry(art.country || '')
       setCity(art.city || '')
+      if (art.city && !cityNames(art.country || '').includes(art.city)) setCityOther(true)
       setPickupArea(art.pickup_area || '')
       setPickupMethod((art.pickup_method as any) === 'local_delivery' ? 'local_delivery' : 'in_person')
       setTravelsForHandoff(!!art.travels_for_handoff)
@@ -355,7 +355,7 @@ export default function EditArtworkPage({ params }: { params: { id: string } }) 
 
         <div>
           <label style={{ fontSize: '13px', color: '#666', display: 'block', marginBottom: '6px' }}>{c('country')}</label>
-          <select value={country} onChange={ev => { setCountry(ev.target.value); setCity('') }} style={inputStyle}>
+          <select value={country} onChange={ev => { setCountry(ev.target.value); setCity(''); setCityOther(false) }} style={inputStyle}>
             <option value="">{c('selectCountry')}</option>
             {COUNTRIES.map(x => <option key={x} value={x}>{x}</option>)}
           </select>
@@ -363,10 +363,28 @@ export default function EditArtworkPage({ params }: { params: { id: string } }) 
         {country && (
           <div>
             <label style={{ fontSize: '13px', color: '#666', display: 'block', marginBottom: '6px' }}>{c('city')}</label>
-            <select value={city} onChange={ev => setCity(ev.target.value)} style={inputStyle}>
-              <option value="">{c('selectCity')}</option>
-              {CITIES[country]?.map(x => <option key={x} value={x}>{x}</option>)}
-            </select>
+            {hasCityList(country) && (
+              <select
+                value={cityOther ? OTHER_CITY : city}
+                onChange={ev => {
+                  const v = ev.target.value
+                  if (v === OTHER_CITY) { setCityOther(true); setCity('') }
+                  else { setCityOther(false); setCity(v) }
+                }}
+                style={inputStyle}
+              >
+                <option value="">{c('selectCity')}</option>
+                {cityNames(country).map(x => <option key={x} value={x}>{x}</option>)}
+              </select>
+            )}
+            {(cityOther || !hasCityList(country)) && (
+              <input
+                value={city}
+                onChange={ev => setCity(ev.target.value)}
+                style={{ ...inputStyle, marginTop: hasCityList(country) ? '8px' : 0 }}
+                placeholder={c('city')}
+              />
+            )}
           </div>
         )}
         <div>
