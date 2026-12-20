@@ -230,21 +230,21 @@ export async function notifyBuyerOfReservation(reservationId: string) {
   if (buyer) {
     const copy: Record<EmailLang, { subject: string; heading: string; body: string; cta: string }> = {
       hu: {
-        subject: `${title} — a tiéd, lefoglalva`,
-        heading: 'Megvan. A mű a tiédre vár.',
-        body: `Megérkezett a foglalásod a(z) <strong>${title}</strong> című műre${artistName ? ` — ${artistName} alkotása` : ''}. Mostantól senki más nem foglalhatja le.<br><br>A következő lépés a találkozó: te vagy a művész javasol egy időpontot, a másik megerősíti, és csak ezután jelenik meg az átvételi cím. A hátralévő összeget személyesen, az átvételkor fizeted.<br><br>Nem kell most tenned semmit — szólunk, amint a művész jelentkezik.`,
+        subject: `Köszönjük a foglalásod: ${title}`,
+        heading: 'Köszönjük a foglalásod!',
+        body: `Megérkezett a foglalásod a(z) <strong>${title}</strong> című műre${artistName ? ` — ${artistName} alkotása` : ''}. Mostantól senki más nem foglalhatja le.<br><br>A következő lépés a találkozó: te vagy a művész javasol egy időpontot, a másik megerősíti, és csak ezután jelenik meg az átvételi cím. A hátralévő összeget személyesen, az átvételkor fizeted.<br><br>Az átvételre 48 órátok van, ezért érdemes mielőbb időpontot javasolnod. Szólunk, amint a művész válaszol.`,
         cta: 'A foglalásom megnyitása',
       },
       en: {
-        subject: `${title} is reserved for you`,
-        heading: 'It\'s yours. The work is waiting.',
-        body: `Your reservation for <strong>${title}</strong>${artistName ? ` by ${artistName}` : ''} has gone through. No one else can reserve it now.<br><br>Next comes the meeting: either you or the artist proposes a time, the other confirms, and only then does the pickup address appear. You pay the remaining balance in person, when you collect the work.<br><br>There is nothing for you to do right now — we will let you know as soon as the artist is in touch.`,
+        subject: `Thank you for your reservation: ${title}`,
+        heading: 'Thank you for your reservation',
+        body: `Your reservation for <strong>${title}</strong>${artistName ? ` by ${artistName}` : ''} has gone through. No one else can reserve it now.<br><br>Next comes the meeting: either you or the artist proposes a time, the other confirms, and only then does the pickup address appear. You pay the remaining balance in person, when you collect the work.<br><br>You have 48 hours to arrange the pickup, so it is worth suggesting a time soon. We will let you know as soon as the artist replies.`,
         cta: 'Open your reservation',
       },
       ro: {
-        subject: `${title} este rezervată pentru tine`,
-        heading: 'Este a ta. Lucrarea te așteaptă.',
-        body: `Rezervarea ta pentru <strong>${title}</strong>${artistName ? ` de ${artistName}` : ''} a fost înregistrată. Nimeni altcineva nu o mai poate rezerva.<br><br>Urmează întâlnirea: tu sau artistul propuneți o oră, celălalt confirmă, și abia atunci apare adresa de ridicare. Restul sumei îl plătești personal, la preluarea lucrării.<br><br>Nu trebuie să faci nimic acum — te anunțăm imediat ce artistul ia legătura.`,
+        subject: `Îți mulțumim pentru rezervare: ${title}`,
+        heading: 'Îți mulțumim pentru rezervare!',
+        body: `Rezervarea ta pentru <strong>${title}</strong>${artistName ? ` de ${artistName}` : ''} a fost înregistrată. Nimeni altcineva nu o mai poate rezerva.<br><br>Urmează întâlnirea: tu sau artistul propuneți o oră, celălalt confirmă, și abia atunci apare adresa de ridicare. Restul sumei îl plătești personal, la preluarea lucrării.<br><br>Aveți la dispoziție 48 de ore pentru ridicare, așa că e bine să propui o oră cât mai curând. Te anunțăm imediat ce artistul răspunde.`,
         cta: 'Deschide rezervarea',
       },
     }

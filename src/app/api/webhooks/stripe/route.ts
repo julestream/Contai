@@ -1,5 +1,5 @@
 import { createAdminClient } from '@/lib/supabase/admin'
-import { notifyArtistOfReservation } from '@/lib/notify'
+import { notifyArtistOfReservation, notifyBuyerOfReservation } from '@/lib/notify'
 import Stripe from 'stripe'
 import { NextResponse } from 'next/server'
 
@@ -34,12 +34,20 @@ export async function POST(request: Request) {
 
   if (event.type === 'checkout.session.completed') {
     const session = event.data.object as Stripe.Checkout.Session
-    const { reservationId, artworkId } = session.metadata!
+    const { reservationId, artworkId } = session.metadata || {}
+
+    // The Stripe account is shared with lala.cards. Anything without our
+    // own metadata is not a Contai reservation.
+    if (!reservationId || !artworkId) {
+      return NextResponse.json({ received: true, ignored: 'not_contai' })
+    }
 
     const handoffCode = generateHandoffCode()
     const expiresAt = new Date(Date.now() + 48 * 60 * 60 * 1000).toISOString()
 
-    await adminSupabase
+    // Only an unpaid reservation can become paid. If Stripe delivers the same
+    // event twice, the second one changes nothing and sends no more emails.
+    const { data: paid, error } = await adminSupabase
       .from('reservations')
       .update({
         status: 'reservation_paid',
@@ -48,30 +56,47 @@ export async function POST(request: Request) {
         reservation_expires_at: expiresAt,
       })
       .eq('id', reservationId)
+      .eq('status', 'reserved')
+      .select('id')
+
+    if (error) {
+      // A non-200 answer makes Stripe try again later.
+      console.error('[webhook/stripe] could not mark as paid:', error.message)
+      return NextResponse.json({ error: 'update failed' }, { status: 500 })
+    }
 
     await adminSupabase
       .from('artworks')
       .update({ status: 'reserved' })
       .eq('id', artworkId)
+      .eq('status', 'live')
 
-    // Tell the artist. Failures are logged, never thrown — a broken email
-    // must not stop Stripe's webhook from succeeding, or it will retry forever.
-    await notifyArtistOfReservation(reservationId)
+    if (paid && paid.length > 0) {
+      // Failures are logged, never thrown — a broken email must not stop
+      // Stripe's webhook from succeeding, or it will retry forever.
+      await notifyArtistOfReservation(reservationId)
+
+      // Thank the buyer. This also sends the admin copy.
+      await notifyBuyerOfReservation(reservationId)
+    }
   }
 
   if (event.type === 'checkout.session.expired') {
     const session = event.data.object as Stripe.Checkout.Session
-    const { reservationId, artworkId } = session.metadata!
+    const { reservationId } = session.metadata || {}
 
+    if (!reservationId) {
+      return NextResponse.json({ received: true, ignored: 'not_contai' })
+    }
+
+    // Someone opened the payment page and never paid. The artwork itself is
+    // left alone: opening the page never takes it off Browse, and by now it
+    // may be reserved by another buyer who did pay.
     await adminSupabase
       .from('reservations')
       .update({ status: 'reservation_expired' })
       .eq('id', reservationId)
-
-    await adminSupabase
-      .from('artworks')
-      .update({ status: 'live' })
-      .eq('id', artworkId)
+      .eq('status', 'reserved')
   }
 
   return NextResponse.json({ received: true })
