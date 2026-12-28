@@ -51,7 +51,13 @@ export default function HandoffClient({ reservation, userId, isBuyer, isArtist, 
     const interval = setInterval(() => {
       const expires = new Date(reservation.reservation_expires_at).getTime()
       const diff = expires - Date.now()
-      if (diff <= 0) { setTimeLeft(h('expired')); clearInterval(interval); return }
+      if (diff <= 0) {
+        // A paid reservation is no longer cancelled when the time runs out, so
+        // only say "expired" when it really has.
+        setTimeLeft(reservation.status === 'reservation_expired' ? h('expired') : '')
+        clearInterval(interval)
+        return
+      }
       const hours = Math.floor(diff / (1000 * 60 * 60))
       const minutes = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60))
       setTimeLeft(h('remaining').replace('{h}', String(hours)).replace('{m}', String(minutes)))

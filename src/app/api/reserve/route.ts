@@ -101,6 +101,8 @@ export async function POST(request: Request) {
         quantity: 1,
       }],
       mode: 'payment',
+      // The invoice needs the buyer's name and address.
+      billing_address_collection: 'required',
       success_url: `${process.env.NEXT_PUBLIC_APP_URL}/handoff/${reservation!.id}?success=1`,
       cancel_url: `${process.env.NEXT_PUBLIC_APP_URL}/artwork/${artworkId}`,
       metadata: {
