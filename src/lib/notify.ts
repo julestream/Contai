@@ -56,11 +56,11 @@ function formatTimeOnly(iso: string, lang: EmailLang) {
  * Silently does nothing if CONTAI_ADMIN_EMAIL is unset, so removing the
  * environment variable is how you turn these off.
  */
-async function notifyAdmin(subject: string, lines: string[], ctaPath: string) {
+export async function notifyAdmin(subject: string, lines: string[], ctaPath: string): Promise<boolean> {
   const to = process.env.CONTAI_ADMIN_EMAIL
-  if (!to) return
+  if (!to) return false
 
-  await sendEmail({
+  return sendEmail({
     to,
     subject: `[Contai] ${subject}`,
     heading: subject,
@@ -279,6 +279,45 @@ export async function notifyBuyerOfReservation(reservationId: string) {
       'They now have 48 hours to arrange and complete the handover.',
     ].filter(Boolean),
     `/handoff/${res.id}`
+  )
+}
+
+/**
+ * The 48-hour window has passed on a PAID reservation and the handover is not
+ * done. Nothing is cancelled: the work stays reserved, and a person decides
+ * what happens next. Returns true only if the alert was accepted for sending.
+ */
+export async function notifyAdminOverdue(reservationId: string): Promise<boolean> {
+  const admin = createAdminClient()
+
+  const { data: res, error } = await admin
+    .from('reservations')
+    .select('id, buyer_id, meeting_at, meeting_confirmed_at, stripe_payment_intent_id, artworks(title, artist_name, artist_id)')
+    .eq('id', reservationId)
+    .single()
+
+  const artwork: any = (res as any)?.artworks
+  if (error || !res || !artwork) {
+    console.error(`[notify] overdue lookup failed for ${reservationId}:`, error?.message || 'not found')
+    return false
+  }
+
+  const buyer = await recipient(res.buyer_id)
+  const artist = artwork.artist_id ? await recipient(artwork.artist_id) : null
+
+  return notifyAdmin(
+    `Handover overdue: ${artwork.title || ''}`,
+    [
+      res.meeting_confirmed_at
+        ? 'The agreed meeting time has passed, but the handover was not confirmed.'
+        : 'The buyer has paid, but no meeting time is confirmed after 48 hours.',
+      `Artist: ${artist?.name || artwork.artist_name || '—'} (${artist?.email || 'no email'})`,
+      `Buyer: ${buyer?.name || '—'} (${buyer?.email || 'no email'})`,
+      `Payment: ${res.stripe_payment_intent_id || 'check Stripe'}`,
+      '',
+      'The work is still reserved and nothing has been refunded. Please contact both of them.',
+    ],
+    `/admin/handovers`
   )
 }
 

@@ -61,21 +61,29 @@ export async function sendEmail(opts: {
   ctaLabel: string
   ctaPath: string
   footer: string
-}) {
+}): Promise<boolean> {
   const resend = getResend()
   if (!resend) {
-    console.warn('[email] RESEND_API_KEY not set — skipping send to', opts.to)
-    return
+    console.error(`[email] RESEND_API_KEY not set — not sent: "${opts.subject}"`)
+    return false
   }
   try {
-    await resend.emails.send({
+    // Resend does not throw when it refuses an email (a wrong key, an unverified
+    // domain). It returns the reason in `error`, so that has to be checked.
+    const { error } = await resend.emails.send({
       from: FROM,
       to: opts.to,
       subject: opts.subject,
       html: shell(opts),
     })
+    if (error) {
+      console.error(`[email] Resend refused "${opts.subject}": ${error.name} — ${error.message}`)
+      return false
+    }
+    return true
   } catch (err: any) {
     // Never let a failed email break the transaction that triggered it.
     console.error('[email] send failed:', err?.message || err)
+    return false
   }
 }
