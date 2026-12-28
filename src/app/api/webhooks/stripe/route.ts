@@ -1,11 +1,14 @@
 import { createAdminClient } from '@/lib/supabase/admin'
 import { notifyArtistOfReservation, notifyBuyerOfReservation } from '@/lib/notify'
+import { invoiceReservationFee } from '@/lib/invoice'
 import Stripe from 'stripe'
 import { NextResponse } from 'next/server'
 
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!, {
   apiVersion: '2026-04-22.dahlia',
 })
+
+export const maxDuration = 60
 
 function generateHandoffCode() {
   const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
@@ -78,6 +81,15 @@ export async function POST(request: Request) {
 
       // Thank the buyer. This also sends the admin copy.
       await notifyBuyerOfReservation(reservationId)
+
+      // Invoice the reservation fee. Inside this block, so a repeated Stripe
+      // event can never create a second invoice.
+      const { data: artwork } = await adminSupabase
+        .from('artworks')
+        .select('title')
+        .eq('id', artworkId)
+        .single()
+      await invoiceReservationFee(session, artwork?.title || '')
     }
   }
 
